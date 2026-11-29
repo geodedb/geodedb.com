@@ -56,7 +56,7 @@ repos:
     exclude: ^(\.gitlab-ci\.yml|public/|resources/)
 
 - repo: https://github.com/commitizen-tools/commitizen
-  rev: v4.19.4
+  rev: v4.20.1
   hooks:
   - id: commitizen
     stages: [commit-msg]
