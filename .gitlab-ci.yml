@@ -1,7 +1,7 @@
 # GitLab CI/CD configuration for Geode documentation site
 #
 # Deployment Strategy:
-# - Main branch     -> GitLab Pages   -> dev.geodedb.com (development/preview)
+# - Main branch     -> Cloudflare Pages (geodedb-com-dev) -> dev.geodedb.com (development/preview)
 # - Release branch  -> Cloudflare Pages -> geodedb.com (production) [AUTOMATIC]
 #
 # This ensures production deployments are intentional (release branch) while
@@ -9,24 +9,16 @@
 
 image: ubuntu:26.04
 
-workflow:
-  # SRE-172: a newer commit on the same ref cancels the superseded pipeline's
-  # interruptible (validation) jobs. Release/deploy jobs stay non-interruptible.
-  auto_cancel:
-    on_job_failure: all
-    on_new_commit: interruptible
-
 default:
-  tags:
-    - company
-    - linux
+  tags: [company, linux, amd64]
 
 include:
-  - component: gitlab.com/devnw/ci-catalog/cloudflare-pages-deploy@aad997d40e358eeef7ec943f761498341c37c724
+  - component: gitlab.devnw.com/platform/ci-catalog/mr-policy@v1.64.2
     inputs:
-      stage: deploy
-      project_name: geodedb-com
-      output_dir: public
+      image: registry.devnw.com/platform/ci-catalog/signing@sha256:405efbbaeddf74d176b399ac470d574eb92e548b2d5481f0897c50c559df798c
+  - project: platform/ci-catalog
+    file: /workflow.yml
+    ref: v1.64.2
 
 variables:
   GIT_SUBMODULE_STRATEGY: none
@@ -44,6 +36,8 @@ stages:
 # Common Setup - Hugo Build Environment
 # =============================================================================
 .setup:
+  # apt-get/nodesource need root: the container-build pool
+  tags: [container-build, linux, amd64]
   before_script:
     - apt-get update -qq
     - apt-get install -y -qq wget git ca-certificates curl make
@@ -51,7 +45,7 @@ stages:
     - curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
     - apt-get install -y -qq nodejs
     - echo "Cloning private submodules with CI token..."
-    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.com/".insteadOf "https://gitlab.com/"
+    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/".insteadOf "https://${CI_SERVER_HOST}/"
     - git submodule sync --recursive
     - git submodule update --init --recursive --depth=1
     - echo "Installing Hugo and Dart Sass..."
@@ -104,47 +98,61 @@ link-check:
     - if: $CI_COMMIT_BRANCH
 
 # =============================================================================
-# Deploy Stage - GitLab Pages (Development)
+# Deploy Stage - Cloudflare Pages
 # =============================================================================
 
-# Deploy to GitLab Pages on main branch -> dev.geodedb.com
-pages:
+# Cloudflare Pages credentials come from Bao over the job's GitLab ID token (JWT login); the catalog
+# cloudflare-pages-deploy component uses job-level `secrets:`, which gitlab.devnw.com rejects.
+# The values are exported only inside the job script and never echoed.
+.cf_login:
+  id_tokens:
+    VAULT_ID_TOKEN:
+      aud: https://bao.devnw.com
+  variables:
+    VAULT_ADDR: https://bao.devnw.com
+    VAULT_AUTH_PATH: gitlab-devnw-jwt
+    VAULT_AUTH_ROLE: ci-geodedb-com
+    VAULT_MOUNT: devnw
+    VAULT_SECRET_PATH: ci/geode/geodedb.com/cloudflare
+  script:
+    - |
+      set -eu
+      set +x
+      json_field() { node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const v=process.argv[1].split(".").reduce((o,k)=>o&&o[k],JSON.parse(s));if(v==null){process.exit(1)}process.stdout.write(String(v))})' "$1"; }
+      printf '{"role":"%s","jwt":"%s"}' "$VAULT_AUTH_ROLE" "$VAULT_ID_TOKEN" |
+        curl -fsS --request POST --data @- "$VAULT_ADDR/v1/auth/${VAULT_AUTH_PATH}/login" > vault-login.json
+      VAULT_TOKEN=$(json_field auth.client_token < vault-login.json)
+      rm -f vault-login.json
+      printf 'header = "X-Vault-Token: %s"\n' "$VAULT_TOKEN" |
+        curl -fsS -K - "$VAULT_ADDR/v1/${VAULT_MOUNT}/data/${VAULT_SECRET_PATH}" > vault-secret.json
+      CLOUDFLARE_API_TOKEN=$(json_field data.data.api_token < vault-secret.json)
+      CLOUDFLARE_ACCOUNT_ID=$(json_field data.data.account_id < vault-secret.json)
+      rm -f vault-secret.json
+      export CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID
+
+# Development site: main -> Cloudflare Pages project geodedb-com-dev -> dev.geodedb.com
+cloudflare-pages-deploy:
   interruptible: false
-  extends: .setup
+  extends: [.setup, .cf_login]
   stage: deploy
   script:
-    # Build with dev subdomain as base URL
     - hugo -b https://dev.geodedb.com --minify --gc
-  artifacts:
-    paths:
-      - public
+    - !reference [.cf_login, script]
+    - npx wrangler pages deploy public --project-name=geodedb-com-dev --branch="$CI_DEFAULT_BRANCH" --commit-dirty=true
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   environment:
     name: development
     url: https://dev.geodedb.com
 
-# =============================================================================
-# Deploy Stage - Cloudflare Pages (Production)
-# =============================================================================
-
-# Override component job to add Hugo build before deploy.
-# The component provides id_tokens, secrets (CLOUDFLARE_API_TOKEN,
-# CLOUDFLARE_ACCOUNT_ID), and variables for Vault auth automatically.
-cloudflare-pages-deploy:
+# Production site: the release branch -> Cloudflare Pages project geodedb-com -> geodedb.com
+cloudflare-pages-deploy:production:
   interruptible: false
-  extends: .setup
-  image: ubuntu:26.04
+  extends: [.setup, .cf_login]
+  stage: deploy
   script:
     - hugo -b https://geodedb.com --minify --gc
-    # Vault secrets are file-type variables; read contents for wrangler
-    - |
-      if [ -f "$CLOUDFLARE_ACCOUNT_ID" ]; then
-        export CLOUDFLARE_ACCOUNT_ID=$(cat "$CLOUDFLARE_ACCOUNT_ID")
-      fi
-      if [ -f "$CLOUDFLARE_API_TOKEN" ]; then
-        export CLOUDFLARE_API_TOKEN=$(cat "$CLOUDFLARE_API_TOKEN")
-      fi
+    - !reference [.cf_login, script]
     - npx wrangler pages deploy public --project-name=geodedb-com --branch=release --commit-dirty=true
   rules:
     # Automatically deploy on release branch
