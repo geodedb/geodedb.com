@@ -138,7 +138,7 @@ cloudflare-pages-deploy:
   script:
     - hugo -b https://dev.geodedb.com --minify --gc
     - !reference [.cf_login, script]
-    - npx wrangler pages deploy public --project-name=geodedb-com-dev --branch="$CI_DEFAULT_BRANCH" --commit-dirty=true
+    - npx --yes wrangler@4.171.1 pages deploy public --project-name=geodedb-com-dev --branch="$CI_DEFAULT_BRANCH" --commit-dirty=true
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   environment:
@@ -153,7 +153,7 @@ cloudflare-pages-deploy:production:
   script:
     - hugo -b https://geodedb.com --minify --gc
     - !reference [.cf_login, script]
-    - npx wrangler pages deploy public --project-name=geodedb-com --branch=release --commit-dirty=true
+    - npx --yes wrangler@4.171.1 pages deploy public --project-name=geodedb-com --branch=release --commit-dirty=true
   rules:
     # Automatically deploy on release branch
     - if: $CI_COMMIT_BRANCH == "release"
