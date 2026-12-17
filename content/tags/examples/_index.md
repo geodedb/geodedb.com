@@ -38,6 +38,7 @@ Code examples provide immediate, practical demonstrations of Geode features thro
 ### Basic CRUD Operations
 
 **Creating Nodes**:
+
 ```python
 # Python: Create a user node
 client = Client(host="localhost", port=3141)
@@ -84,6 +85,7 @@ client.execute(
 ```
 
 **Reading Nodes**:
+
 ```python
 # Python: Find user by email
 result, _ = await client.query(
@@ -95,6 +97,7 @@ print(f"Found user: {user['u']['name']}")
 ```
 
 **Updating Properties**:
+
 ```python
 # Python: Update user's last login time
 await client.execute("""
@@ -104,6 +107,7 @@ await client.execute("""
 ```
 
 **Deleting Nodes**:
+
 ```python
 # Python: Delete a product and its relationships
 await client.execute("""
@@ -115,6 +119,7 @@ await client.execute("""
 ### Relationship Examples
 
 **Creating Relationships**:
+
 ```python
 # Python: User follows another user
 await client.execute("""
@@ -143,6 +148,7 @@ db.Exec(`
 ```
 
 **Querying Relationships**:
+
 ```python
 # Python: Find all products a user purchased
 result, _ = await client.query("""
@@ -158,6 +164,7 @@ for row in result.rows:
 ### Pattern Matching Examples
 
 **Multi-Hop Traversals**:
+
 ```python
 # Python: Friends of friends (2 degrees of separation)
 result, _ = await client.query("""
@@ -188,6 +195,7 @@ let results = client.execute(
 ```
 
 **Optional Patterns**:
+
 ```python
 # Python: Users with optional profile pictures
 result, _ = await client.query("""
@@ -204,6 +212,7 @@ for row in result.rows:
 ### Transaction Examples
 
 **Basic Transaction**:
+
 ```python
 # Python: Transfer credits between users atomically
 async with client.connection() as tx:
@@ -253,6 +262,7 @@ tx.Commit()
 ```
 
 **Savepoints**:
+
 ```python
 # Python: Complex operation with partial rollback
 async with client.connection() as tx:
@@ -315,6 +325,7 @@ let results = client.execute(
 ### Advanced Query Examples
 
 **Subqueries**:
+
 ```python
 # Python: Users who purchased all items in a category
 result, _ = await client.query("""
@@ -331,6 +342,7 @@ result, _ = await client.query("""
 ```
 
 **Shortest Path**:
+
 ```python
 # Python: Find shortest connection between two users
 result, _ = await client.query("""
@@ -345,6 +357,7 @@ result, _ = await client.query("""
 ### Client-Specific Patterns
 
 **Python Async Patterns**:
+
 ```python
 # Concurrent queries with asyncio
 import asyncio
@@ -361,6 +374,7 @@ async def fetch_user_data(user_id):
 ```
 
 **Go Connection Pooling**:
+
 ```go
 // Configure connection pool
 db, _ := sql.Open("geode", "quic://localhost:3141")
@@ -377,6 +391,7 @@ row := db.QueryRowContext(ctx, "MATCH (u:User {id: $id}) RETURN u",
 ```
 
 **Rust Stream Processing**:
+
 ```rust
 // Process large result sets efficiently
 let mut stream = client.execute(
@@ -480,15 +495,15 @@ async def get_current_user(authorization: str = Header(...)):
     """Dependency: Extract user from JWT token"""
     token = authorization.replace("Bearer ", "")
     user_id = decode_jwt(token)
-    
+
     result, _ = await geode_pool.query("""
         MATCH (u:User {id: $id})
         RETURN u
     """, {"id": user_id})
-    
+
     if not result:
         raise HTTPException(401, "Invalid token")
-    
+
     return result.rows[0]['u']
 
 @app.post("/api/register")
@@ -496,7 +511,7 @@ async def register(user: UserRegistration):
     """Register new user"""
     # Hash password
     password_hash = hash_password(user.password)
-    
+
     try:
         result, _ = await geode_pool.query("""
             CREATE (u:User {
@@ -513,14 +528,14 @@ async def register(user: UserRegistration):
             "email": user.email,
             "password_hash": password_hash
         })
-        
+
         user_id = result.rows[0]['user_id']
-        
+
         # Send verification email
         await send_verification_email(user.email, user_id)
-        
+
         return {"user_id": user_id, "message": "Registration successful"}
-        
+
     except UniqueConstraintViolation:
         raise HTTPException(400, "Email already registered")
 
@@ -539,10 +554,10 @@ async def get_profile(user_id: str, current_user=Depends(get_current_user)):
             COUNT(DISTINCT friend) as friend_count,
             COUNT(DISTINCT post) as post_count
     """, {"id": user_id})
-    
+
     if not result:
         raise HTTPException(404, "User not found")
-    
+
     return result.rows[0]
 
 @app.post("/api/posts")
@@ -566,7 +581,7 @@ async def create_post(
         "user_id": current_user['id'],
         "content": content
     })
-    
+
     return {"post_id": result.rows[0]['post_id']}
 
 @app.get("/api/feed")
@@ -594,7 +609,7 @@ async def get_feed(
         "offset": offset,
         "limit": limit
     })
-    
+
     return {"posts": [dict(r) for r in result]}
 ```
 
@@ -606,7 +621,7 @@ Collaborative filtering implementation:
 class RecommendationEngine:
     def __init__(self, client):
         self.client = client
-    
+
     async def get_product_recommendations(self, user_id, limit=10):
         """Generate product recommendations using collaborative filtering"""
         # Find similar users based on purchase history
@@ -630,9 +645,9 @@ class RecommendationEngine:
             ORDER BY recommendation_score DESC
             LIMIT $limit
         """, {"user_id": user_id, "limit": limit})
-        
+
         return similar_users
-    
+
     async def get_content_based_recommendations(self, user_id, limit=10):
         """Content-based recommendations using product attributes"""
         recommendations, _ = await self.client.query("""
@@ -652,7 +667,7 @@ class RecommendationEngine:
             ORDER BY relevance_score DESC
             LIMIT $limit
         """, {"user_id": user_id, "limit": limit})
-        
+
         return recommendations
 ```
 
@@ -664,7 +679,7 @@ Graph analytics for social features:
 class SocialAnalytics:
     def __init__(self, client):
         self.client = client
-    
+
     async def calculate_user_influence(self, user_id):
         """Calculate user influence score"""
         metrics, _ = await self.client.query("""
@@ -681,9 +696,9 @@ class SocialAnalytics:
                 posts,
                 (followers * 2.0 + total_likes * 0.5 + posts * 1.0) as influence_score
         """, {"user_id": user_id})
-        
+
         return metrics[0] if metrics else None
-    
+
     async def detect_communities(self):
         """Detect communities using label propagation"""
         # Initialize communities
@@ -691,7 +706,7 @@ class SocialAnalytics:
             MATCH (u:User)
             SET u.community = u.id
         """)
-        
+
         # Iterate label propagation
         for iteration in range(10):
             changes, _ = await self.client.query("""
@@ -703,19 +718,19 @@ class SocialAnalytics:
                 SET u.community = most_common
                 RETURN COUNT(u) as changes
             """)
-            
+
             if changes[0]['changes'] == 0:
                 break
-        
+
         # Return communities
         communities, _ = await self.client.query("""
             MATCH (u:User)
             RETURN u.community as community_id, COUNT(u) as size
             ORDER BY size DESC
         """)
-        
+
         return communities
-    
+
     async def find_influencers(self, limit=20):
         """Find top influencers"""
         influencers, _ = await self.client.query("""
@@ -734,7 +749,7 @@ class SocialAnalytics:
             ORDER BY influence_score DESC
             LIMIT $limit
         """, {"limit": limit})
-        
+
         return influencers
 ```
 
@@ -746,7 +761,7 @@ Complete order processing example:
 class OrderProcessor:
     def __init__(self, client):
         self.client = client
-    
+
     async def process_order(self, customer_id, items):
         """Process order with inventory check"""
         async with self.client.connection() as conn:

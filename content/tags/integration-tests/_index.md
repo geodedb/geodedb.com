@@ -60,7 +60,7 @@ async def test_ping(client):
 @pytest.mark.parametrize("client", ["go", "python", "rust", "zig"])
 async def test_simple_query(client):
     """Execute simple MATCH query"""
-    result = await run_client_test(client, "query", 
+    result = await run_client_test(client, "query",
         query="MATCH (n) RETURN count(n)")
     assert result.success
     assert 'count(n)' in result.columns
@@ -72,7 +72,7 @@ async def test_simple_query(client):
 @pytest.mark.parametrize("client", ["go", "python", "rust", "zig"])
 async def test_node_create(client):
     """Create node and verify"""
-    result = await run_client_test(client, "execute", 
+    result = await run_client_test(client, "execute",
         query="CREATE (u:User {name: 'Alice', age: 30}) RETURN u")
     assert result.success
     assert result.rows_affected == 1
@@ -82,7 +82,7 @@ async def test_relationship_create(client):
     """Create relationship between nodes"""
     await run_client_test(client, "execute",
         query="CREATE (a:User {name: 'Alice'})-[:KNOWS]->(b:User {name: 'Bob'})")
-    
+
     result = await run_client_test(client, "query",
         query="MATCH (a:User)-[r:KNOWS]->(b:User) RETURN count(r)")
     assert result.bindings[0]['count(r)'] == 1
@@ -100,7 +100,7 @@ async def test_transaction_commit(client):
         {"type": "commit"}
     ])
     assert result.success
-    
+
     # Verify committed
     verify = await run_client_test(client, "query",
         query="MATCH (u:User {name: 'TX Test'}) RETURN count(u)")
@@ -115,7 +115,7 @@ async def test_transaction_rollback(client):
         {"type": "rollback"}
     ])
     assert result.success
-    
+
     # Verify rolled back
     verify = await run_client_test(client, "query",
         query="MATCH (u:User {name: 'Rollback Test'}) RETURN count(u)")
@@ -129,14 +129,14 @@ async def test_transaction_rollback(client):
 async def test_concurrent_queries(client):
     """Test concurrent query execution"""
     import asyncio
-    
+
     async def run_query(i):
         return await run_client_test(client, "query",
             query=f"MATCH (n) WHERE n.id = {i} RETURN n")
-    
+
     # Run 100 concurrent queries
     results = await asyncio.gather(*[run_query(i) for i in range(100)])
-    
+
     # All should succeed
     assert all(r.success for r in results)
 ```
@@ -148,20 +148,20 @@ async def test_concurrent_queries(client):
 ```python
 async def test_multi_client_workflow():
     """Test workflow across different clients"""
-    
+
     # Go client creates data
     await run_client_test("go", "execute",
         query="CREATE (p:Product {id: 1, name: 'Widget', price: 19.99})")
-    
+
     # Python client queries data
     result = await run_client_test("python", "query",
         query="MATCH (p:Product {id: 1}) RETURN p.name, p.price")
     assert result.bindings[0]['p.name'] == 'Widget'
-    
+
     # Rust client updates data
     await run_client_test("rust", "execute",
         query="MATCH (p:Product {id: 1}) SET p.price = 24.99")
-    
+
     # Zig client verifies update
     result = await run_client_test("zig", "query",
         query="MATCH (p:Product {id: 1}) RETURN p.price")
@@ -182,17 +182,17 @@ async def test_data_type_roundtrip():
         "list_value": [1, 2, 3, 4, 5],
         "map_value": {"key": "value", "nested": {"a": 1}}
     }
-    
+
     # Create with Go client
     await run_client_test("go", "execute",
         query="CREATE (n:Test $props)",
         params={"props": test_data})
-    
+
     # Verify with each client
     for client in ["go", "python", "rust", "zig"]:
         result = await run_client_test(client, "query",
             query="MATCH (n:Test) RETURN n")
-        
+
         node = result.bindings[0]['n']
         assert node['int_value'] == 42
         assert abs(node['float_value'] - 3.14159) < 0.0001
@@ -206,18 +206,18 @@ async def test_data_type_roundtrip():
 async def test_throughput():
     """Measure queries per second for each client"""
     import time
-    
+
     for client in ["go", "python", "rust", "zig"]:
         start = time.time()
         query_count = 1000
-        
+
         for i in range(query_count):
             await run_client_test(client, "query",
                 query="MATCH (n) RETURN count(n)")
-        
+
         duration = time.time() - start
         qps = query_count / duration
-        
+
         print(f"{client}: {qps:.2f} QPS")
 
         # Verify minimum performance
@@ -236,7 +236,7 @@ async def test_parse_error(client):
     result = await run_client_test(client, "query",
         query="INVALID QUERY SYNTAX",
         expect_error=True)
-    
+
     assert not result.success
     assert "ParseError" in result.error_type
 
@@ -247,7 +247,7 @@ async def test_connection_error(client):
         host="nonexistent.host",
         port=9999,
         expect_error=True)
-    
+
     assert not result.success
     assert "ConnectionError" in result.error_type
 ```
@@ -267,7 +267,7 @@ def generate_test_report(results):
         },
         "by_client": {}
     }
-    
+
     for client in ["go", "python", "rust", "zig"]:
         client_results = [r for r in results if r.client == client]
         report["by_client"][client] = {
@@ -276,7 +276,7 @@ def generate_test_report(results):
             "failed": sum(1 for r in client_results if not r.success),
             "avg_duration_ms": sum(r.duration for r in client_results) / len(client_results) * 1000
         }
-    
+
     return report
 ```
 

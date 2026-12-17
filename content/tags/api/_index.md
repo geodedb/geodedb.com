@@ -22,7 +22,7 @@ Geode's native protocol uses QUIC over TLS for efficient, secure communication:
 **Format** - Protobuf wire protocol
 **Port** - 3141 (standard) or 8443 (alternative)
 
-```
+```text
 Client Message Format:
 {"type": "RUN_GQL", "query": "MATCH (n) RETURN n LIMIT 10"}
 
@@ -67,6 +67,7 @@ for rows.Next() {
 ```
 
 Features:
+
 - Connection pooling
 - Prepared statements
 - Transaction support
@@ -90,7 +91,7 @@ async def main():
             "MATCH (p:Person) WHERE p.age > $age RETURN p",
             {"age": 18}
         )
-        
+
         # Process results
         for row in result.rows:
             print(f"Person: {row['p']}")
@@ -99,6 +100,7 @@ asyncio.run(main())
 ```
 
 Features:
+
 - Full async/await support
 - Connection pooling (workload-dependent throughput)
 - Query builders
@@ -116,23 +118,24 @@ use geode_client::{Client, Query};
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Connect to database
     let client = Client::connect("localhost:3141").await?;
-    
+
     // Execute query
     let query = Query::new("MATCH (p:Person) WHERE p.age > $age RETURN p")
         .param("age", 18);
-    
+
     let mut result = client.execute(query).await?;
-    
+
     // Process results
     while let Some(row) = result.next().await? {
         println!("Person: {:?}", row.get::<Person>("p")?);
     }
-    
+
     Ok(())
 }
 ```
 
 Features:
+
 - Zero-cost abstractions
 - Type-safe query builders
 - Connection pooling (workload-dependent throughput)
@@ -149,7 +152,7 @@ const geode = @import("geode");
 pub fn main() !void {
     var gpa = std.heap.GeneralPurposeAllocator(.{}){};
     defer _ = gpa.deinit();
-    
+
     // Connect to database
     var client = try geode.Client.connect(
         gpa.allocator(),
@@ -158,14 +161,14 @@ pub fn main() !void {
         .{ .tls = true }
     );
     defer client.deinit();
-    
+
     // Execute query
     var result = try client.execute(
         "MATCH (p:Person) WHERE p.age > $age RETURN p",
         .{ .age = 18 }
     );
     defer result.deinit();
-    
+
     // Process results
     while (try result.next()) |row| {
         const person = try row.get("p", Person);
@@ -180,7 +183,7 @@ pub fn main() !void {
 
 Design clean, resource-oriented APIs:
 
-```
+```text
 GET    /api/v1/graphs                    # List graphs
 POST   /api/v1/graphs                    # Create graph
 GET    /api/v1/graphs/{id}               # Get graph details
@@ -261,6 +264,7 @@ Return meaningful error responses:
 ```
 
 Standard error codes:
+
 - 400 - Bad Request (invalid syntax)
 - 401 - Unauthorized (authentication required)
 - 403 - Forbidden (insufficient permissions)
@@ -295,7 +299,7 @@ type Post {
 type Query {
   person(id: ID!): Person
   people(filter: PersonFilter, limit: Int): [Person!]!
-  
+
   post(id: ID!): Post
   posts(filter: PostFilter, limit: Int): [Post!]!
 }
@@ -304,7 +308,7 @@ type Mutation {
   createPerson(input: CreatePersonInput!): Person!
   updatePerson(id: ID!, input: UpdatePersonInput!): Person!
   deletePerson(id: ID!): Boolean!
-  
+
   createPost(input: CreatePostInput!): Post!
 }
 
@@ -329,24 +333,24 @@ const resolvers = {
       );
       return result.rows[0]?.p;
     },
-    
+
     people: async (_, { filter, limit = 100 }, { geode }) => {
       let query = 'MATCH (p:Person)';
       const params = {};
-      
+
       if (filter?.minAge) {
         query += ' WHERE p.age >= $minAge';
         params.minAge = filter.minAge;
       }
-      
+
       query += ' RETURN p LIMIT $limit';
       params.limit = limit;
-      
+
       const result = await geode.execute(query, params);
       return result.rows.map(row => row.p);
     }
   },
-  
+
   Person: {
     friends: async (person, _, { geode }) => {
       const result = await geode.execute(
@@ -378,7 +382,7 @@ Support multiple API versions:
 **Header Versioning** - `Accept: application/vnd.geode.v2+json`
 **Content Negotiation** - Different formats per version
 
-```
+```text
 // URL versioning (recommended)
 GET /api/v1/graphs/social/nodes
 GET /api/v2/graphs/social/nodes
@@ -400,7 +404,7 @@ Gracefully deprecate old versions:
 3. **Support** - Maintain old version for grace period (6-12 months)
 4. **Sunset** - Remove support with final notice
 
-```
+```text
 Deprecation: true
 Sunset: Sat, 31 Dec 2026 23:59:59 GMT
 Link: <https://docs.geode.io/api/v3>; rel="successor-version"
@@ -419,11 +423,11 @@ rate_limiting:
     - name: per_user
       limit: 1000
       window: 1h
-      
+
     - name: per_ip
       limit: 100
       window: 1m
-      
+
     - name: burst
       limit: 50
       window: 1s
@@ -433,7 +437,7 @@ rate_limiting:
 
 Communicate limits to clients:
 
-```
+```text
 X-RateLimit-Limit: 1000
 X-RateLimit-Remaining: 742
 X-RateLimit-Reset: 1640995200
@@ -473,7 +477,7 @@ curl -H "X-API-Key: gd_live_abc123..." \
 
 Standard OAuth flow for user authorization:
 
-```
+```text
 1. Client redirects to authorization endpoint
    GET /oauth/authorize?client_id=...&response_type=code
 
@@ -501,7 +505,7 @@ const jwt = require('jsonwebtoken');
 
 function authenticate(req, res, next) {
   const token = req.headers.authorization?.split(' ')[1];
-  
+
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     req.user = decoded;
@@ -635,18 +639,18 @@ describe('POST /graphs/{id}/query', () => {
       .send({
         query: 'MATCH (n) RETURN n LIMIT 1'
       });
-    
+
     expect(response.status).toBe(200);
     expect(response.body.status).toBe('success');
   });
-  
+
   it('returns error for invalid query', async () => {
     const response = await request(app)
       .post('/api/v1/graphs/social/query')
       .send({
         query: 'INVALID QUERY'
       });
-    
+
     expect(response.status).toBe(400);
     expect(response.body.error.code).toBe('INVALID_QUERY');
   });
@@ -666,12 +670,12 @@ def test_user_workflow():
     })
     assert response.status_code == 201
     user_id = response.json()['id']
-    
+
     # Get user
     response = client.get(f'/api/v1/users/{user_id}')
     assert response.status_code == 200
     assert response.json()['name'] == 'Alice'
-    
+
     # Delete user
     response = client.delete(f'/api/v1/users/{user_id}')
     assert response.status_code == 204

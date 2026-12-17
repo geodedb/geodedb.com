@@ -7,10 +7,10 @@
     const bootstrapAvailable = !!(window.bootstrap && window.bootstrap.Offcanvas);
     const customSelector = '[data-offcanvas-toggle][data-offcanvas-target]';
     const bsSelector = '[data-bs-toggle="offcanvas"][data-bs-target]';
-    
+
     // If Bootstrap is available, let it handle everything
     if (bootstrapAvailable) return;
-    
+
     const SELECTOR_TOGGLER = `${customSelector}, ${bsSelector}`;
 
     const SELECTOR_DISMISS = '[data-bs-dismiss="offcanvas"]';

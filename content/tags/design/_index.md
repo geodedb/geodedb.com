@@ -20,17 +20,17 @@ Geode uses factories to create complex objects with consistent initialization:
 ```zig
 pub const NodeFactory = struct {
     allocator: Allocator,
-    
+
     pub fn createNode(self: *Self, labels: []const []const u8, props: Properties) !*Node {
         const node = try self.allocator.create(Node);
         errdefer self.allocator.destroy(node);
-        
+
         node.* = Node{
             .id = try generateId(),
             .labels = try self.allocator.dupe([]const u8, labels),
             .properties = try props.clone(self.allocator),
         };
-        
+
         return node;
     }
 };
@@ -63,16 +63,16 @@ Geode uses singletons for global system resources:
 pub const ConfigManager = struct {
     var instance: ?*ConfigManager = null;
     var mutex: std.Thread.Mutex = .{};
-    
+
     pub fn getInstance(allocator: Allocator) !*ConfigManager {
         mutex.lock();
         defer mutex.unlock();
-        
+
         if (instance == null) {
             instance = try allocator.create(ConfigManager);
             instance.?.* = try ConfigManager.init(allocator);
         }
-        
+
         return instance.?;
     }
 };
@@ -89,20 +89,20 @@ pub const ConnectionPool = struct {
     available: std.ArrayList(*Connection),
     in_use: std.ArrayList(*Connection),
     max_size: usize,
-    
+
     pub fn acquire(self: *Self) !*Connection {
         if (self.available.items.len > 0) {
             const conn = self.available.pop();
             try self.in_use.append(conn);
             return conn;
         }
-        
+
         if (self.getTotalSize() < self.max_size) {
             const conn = try self.createConnection();
             try self.in_use.append(conn);
             return conn;
         }
-        
+
         return error.PoolExhausted;
     }
 };
@@ -121,13 +121,13 @@ pub const StorageAdapter = struct {
     pub const Interface = struct {
         ptr: *anyopaque,
         vtable: *const VTable,
-        
+
         pub const VTable = struct {
             read: *const fn(*anyopaque, []const u8) anyerror![]u8,
             write: *const fn(*anyopaque, []const u8, []const u8) anyerror!void,
             delete: *const fn(*anyopaque, []const u8) anyerror!void,
         };
-        
+
         pub fn read(self: Interface, key: []const u8) ![]u8 {
             return self.vtable.read(self.ptr, key);
         }
@@ -144,16 +144,16 @@ Query execution is enhanced through decorators:
 ```zig
 pub const QueryExecutor = struct {
     base: *const Executor,
-    
+
     pub const CachingDecorator = struct {
         executor: QueryExecutor,
         cache: *QueryCache,
-        
+
         pub fn execute(self: *Self, query: Query) !Result {
             if (self.cache.get(query.hash())) |cached| {
                 return cached;
             }
-            
+
             const result = try self.executor.base.execute(query);
             try self.cache.put(query.hash(), result);
             return result;
@@ -173,15 +173,15 @@ pub const GraphDatabaseFacade = struct {
     storage: *StorageEngine,
     query_engine: *QueryEngine,
     tx_manager: *TransactionManager,
-    
+
     pub fn executeQuery(self: *Self, gql: []const u8) !ResultSet {
         const tx = try self.tx_manager.begin();
         errdefer tx.rollback() catch {};
-        
+
         const ast = try self.query_engine.parse(gql);
         const plan = try self.query_engine.optimize(ast);
         const result = try self.query_engine.execute(plan, self.storage);
-        
+
         try tx.commit();
         return result;
     }
@@ -198,13 +198,13 @@ Remote access and caching use proxy patterns:
 pub const RemoteGraphProxy = struct {
     client: *QuicClient,
     local_cache: *Cache,
-    
+
     pub fn getNode(self: *Self, id: NodeId) !Node {
         // Check local cache first
         if (self.local_cache.get(id)) |node| {
             return node;
         }
-        
+
         // Fetch from remote server
         const node = try self.client.fetchNode(id);
         try self.local_cache.put(id, node);
@@ -224,7 +224,7 @@ pub const GraphElement = union(enum) {
     node: Node,
     edge: Edge,
     subgraph: Subgraph,
-    
+
     pub fn properties(self: GraphElement) Properties {
         return switch (self) {
             .node => |n| n.properties,
@@ -248,7 +248,7 @@ pub const OptimizationStrategy = union(enum) {
     rule_based: RuleBasedOptimizer,
     cost_based: CostBasedOptimizer,
     heuristic: HeuristicOptimizer,
-    
+
     pub fn optimize(self: OptimizationStrategy, plan: QueryPlan) !QueryPlan {
         return switch (self) {
             .rule_based => |opt| opt.optimize(plan),
@@ -268,11 +268,11 @@ Change notifications use the observer pattern:
 ```zig
 pub const ChangeNotifier = struct {
     observers: std.ArrayList(*Observer),
-    
+
     pub fn attach(self: *Self, observer: *Observer) !void {
         try self.observers.append(observer);
     }
-    
+
     pub fn notify(self: *Self, event: ChangeEvent) !void {
         for (self.observers.items) |observer| {
             try observer.update(event);
@@ -291,12 +291,12 @@ Result sets provide consistent iteration:
 pub const ResultIterator = struct {
     result_set: *ResultSet,
     position: usize,
-    
+
     pub fn next(self: *Self) ?Row {
         if (self.position >= self.result_set.rows.len) {
             return null;
         }
-        
+
         defer self.position += 1;
         return self.result_set.rows[self.position];
     }
@@ -314,7 +314,7 @@ pub const Command = union(enum) {
     insert_node: InsertNodeCommand,
     update_node: UpdateNodeCommand,
     delete_node: DeleteNodeCommand,
-    
+
     pub fn execute(self: Command, storage: *Storage) !void {
         switch (self) {
             .insert_node => |cmd| try storage.insertNode(cmd.node),
@@ -322,7 +322,7 @@ pub const Command = union(enum) {
             .delete_node => |cmd| try storage.deleteNode(cmd.id),
         }
     }
-    
+
     pub fn undo(self: Command, storage: *Storage) !void {
         switch (self) {
             .insert_node => |cmd| try storage.deleteNode(cmd.node.id),
@@ -349,7 +349,7 @@ pub const QueryExecutionTemplate = struct {
         try self.postProcess(result);
         return result;
     }
-    
+
     // Subclasses override specific steps
     fn validate(self: *Self, query: Query) !void;
     fn plan(self: *Self, query: Query) !QueryPlan;
@@ -366,19 +366,19 @@ Request processing uses handler chains:
 ```zig
 pub const RequestHandler = struct {
     next: ?*RequestHandler,
-    
+
     pub fn handle(self: *Self, request: Request) !Response {
         if (self.canHandle(request)) {
             return self.process(request);
         }
-        
+
         if (self.next) |next_handler| {
             return next_handler.handle(request);
         }
-        
+
         return error.NoHandlerFound;
     }
-    
+
     fn canHandle(self: *Self, request: Request) bool;
     fn process(self: *Self, request: Request) !Response;
 };
@@ -396,7 +396,7 @@ pub const ConnectionState = union(enum) {
     connecting: Connecting,
     connected: Connected,
     closing: Closing,
-    
+
     pub fn handleEvent(self: *ConnectionState, event: Event) !void {
         switch (self.*) {
             .disconnected => |*state| self.* = try state.connect(),
@@ -492,7 +492,7 @@ Depend on abstractions, not concretions:
 // Good - Depends on interface
 pub const QueryEngine = struct {
     storage: StorageInterface,  // Abstract interface
-    
+
     pub fn execute(self: *Self, query: Query) !Result {
         return self.storage.fetch(query.pattern);
     }
@@ -517,9 +517,9 @@ Combine patterns for complex scenarios:
 // Strategy + Factory + Singleton
 pub const OptimizerFactory = struct {
     var instance: ?*OptimizerFactory = null;
-    
+
     pub fn getInstance() !*OptimizerFactory { /* ... */ }
-    
+
     pub fn createOptimizer(strategy: OptimizationType) !*Optimizer {
         return switch (strategy) {
             .rule_based => try RuleBasedOptimizer.init(),
@@ -565,7 +565,7 @@ Use test patterns for isolation:
 ```zig
 pub const MockStorage = struct {
     expected_calls: std.ArrayList(Call),
-    
+
     pub fn read(self: *Self, key: []const u8) ![]u8 {
         try self.recordCall(.{ .read = key });
         return self.canned_response;
@@ -580,17 +580,17 @@ Simplify test data creation:
 ```zig
 pub const NodeBuilder = struct {
     node: Node,
-    
+
     pub fn withLabel(self: *Self, label: []const u8) *Self {
         try self.node.labels.append(label);
         return self;
     }
-    
+
     pub fn withProperty(self: *Self, key: []const u8, value: Value) *Self {
         try self.node.properties.put(key, value);
         return self;
     }
-    
+
     pub fn build(self: *Self) Node {
         return self.node;
     }

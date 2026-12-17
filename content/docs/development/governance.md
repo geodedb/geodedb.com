@@ -40,11 +40,13 @@ Geode's CANARY governance system provides comprehensive requirements tracking wi
 **CANARY markers** are structured comments in source code that link implementation to requirements, tests, and benchmarks. They provide bidirectional traceability between requirements and evidence.
 
 **Format**:
+
 ```zig
 // CANARY: REQ=REQ-XXX; FEATURE="FeatureName"; ASPECT=AspectName; STATUS=TESTED; TEST=TestName; OWNER=team; UPDATED=2026-01-24
 ```
 
 **Components**:
+
 - **REQ**: Requirement identifier (e.g., REQ-GQL-010)
 - **FEATURE**: Feature name for grouping
 - **ASPECT**: Specific aspect being implemented
@@ -70,6 +72,7 @@ EXEMPT: Special cases (external dependencies, etc.)
 ### Current Statistics
 
 **As of January 2026**:
+
 - **Total Markers**: 1,735
 - **Total Requirements**: 2,190+
 - **TESTED Status**: 81.4%
@@ -91,6 +94,7 @@ go build -o ./bin/canaryscan ./tools/canaryscan
 ```
 
 **Output Files**:
+
 - `status.json`: Complete evidence with metadata
 - `status.csv`: Tabular format for reporting
 - `GAP_ANALYSIS.md`: Human-readable gap summary
@@ -98,6 +102,7 @@ go build -o ./bin/canaryscan ./tools/canaryscan
 ### Evidence Structure
 
 **JSON Format**:
+
 ```json
 {
   "generated_at": "2026-01-24T10:30:00Z",
@@ -122,6 +127,7 @@ go build -o ./bin/canaryscan ./tools/canaryscan
 ```
 
 **CSV Format**:
+
 ```csv
 req_id,feature,aspect,status,test,bench,owner,updated,file,line
 REQ-GQL-010,QueryExecution,BasicMatch,TESTED,TestBasicMatch,,engine,2026-01-15,src/execution.zig,42
@@ -139,6 +145,7 @@ zig run scripts/governance_ci.zig
 ```
 
 **Steps Executed**:
+
 1. **Freshness**: Verify NEXT.md generation date is current
 2. **CANARY Scan**: Extract and validate evidence ledger
 3. **Variance Envelope Guard**: Check performance floor assertions
@@ -155,6 +162,7 @@ zig run scripts/governance_ci.zig
 ### Verification Output
 
 **Success**:
+
 ```json
 {
   "type": "governance_summary",
@@ -168,6 +176,7 @@ zig run scripts/governance_ci.zig
 ```
 
 **Failure**:
+
 ```json
 {
   "type": "governance_summary",
@@ -186,6 +195,7 @@ zig run scripts/governance_ci.zig
 ### Guard Script
 
 **Command**:
+
 ```bash
 zig run scripts/variance_envelope_guard.zig -- \
   --status status.csv \
@@ -195,12 +205,14 @@ zig run scripts/variance_envelope_guard.zig -- \
 ```
 
 **Validation**:
+
 - Counts variance envelopes in `status.csv`
 - Checks README contains "Variance Guards Landed: N+" phrase
 - Ensures actual count >= floor (N)
 - Exits with code 2 on policy violation
 
 **Example README Phrase**:
+
 ```markdown
 Variance Guards Landed: 73+
 ```
@@ -210,6 +222,7 @@ Variance Guards Landed: 73+
 **Location**: `docs/VARIANCE_ENVELOPES.md`
 
 **Example**:
+
 ```markdown
 ## QueryExecution Performance
 
@@ -229,6 +242,7 @@ Benchmark: BenchmarkBasicMatch
 **Pattern**: `REQ-{DOMAIN}-{NUMBER}`
 
 **Examples**:
+
 - `REQ-GQL-010`: GQL query execution requirement
 - `REQ-AUTH-002`: Authentication requirement
 - `REQ-PERF-025`: Performance requirement
@@ -236,6 +250,7 @@ Benchmark: BenchmarkBasicMatch
 ### Lifecycle Management
 
 **Creation**:
+
 ```zig
 // New feature: Add CANARY marker
 // CANARY: REQ=REQ-XXX; FEATURE="NewFeature"; ASPECT=CoreLogic; STATUS=IMPL; OWNER=team; UPDATED=2026-01-24
@@ -245,6 +260,7 @@ pub fn newFeature() void {
 ```
 
 **Testing**:
+
 ```zig
 // CANARY: REQ=REQ-XXX; FEATURE="NewFeature"; ASPECT=CoreLogic; STATUS=TESTED; TEST=TestNewFeature; OWNER=team; UPDATED=2026-01-24
 test "TestNewFeature" {
@@ -253,6 +269,7 @@ test "TestNewFeature" {
 ```
 
 **Benchmarking**:
+
 ```zig
 // CANARY: REQ=REQ-XXX; FEATURE="NewFeature"; ASPECT=Performance; STATUS=BENCHED; BENCH=BenchmarkNewFeature; OWNER=team; UPDATED=2026-01-24
 benchmark "BenchmarkNewFeature" {
@@ -267,12 +284,14 @@ benchmark "BenchmarkNewFeature" {
 **File**: `docs/GAP_ANALYSIS.md`
 
 **Sections**:
+
 1. **Summary Table**: Requirement overview by domain
 2. **Detail Tables**: Per-domain requirement breakdowns
 3. **Gap Identification**: Missing or incomplete requirements
 4. **Status Distribution**: TESTED/BENCHED/IMPL/STUB counts
 
 **Example Table**:
+
 ```markdown
 | Domain | Total | TESTED | BENCHED | IMPL | STUB | EXEMPT |
 |--------|-------|--------|---------|------|------|--------|
@@ -283,6 +302,7 @@ benchmark "BenchmarkNewFeature" {
 ### Strict Verification
 
 **Command**:
+
 ```bash
 ./bin/canaryscan --root . \
   --verify docs/GAP_ANALYSIS.md \
@@ -290,6 +310,7 @@ benchmark "BenchmarkNewFeature" {
 ```
 
 **Validation**:
+
 - All counts in GAP_ANALYSIS match scanner output
 - No requirements added/removed without documentation
 - Freshness: UPDATED dates <60 days old
@@ -300,6 +321,7 @@ benchmark "BenchmarkNewFeature" {
 ### Evidence Coverage Badge
 
 **Generate**:
+
 ```bash
 zig run scripts/generate_badges.zig -- \
   --status status.csv \
@@ -315,8 +337,9 @@ zig run scripts/generate_badges.zig -- \
 *Note: The badge path is relative to your project root, not this documentation site. Remove the backslash before the opening parenthesis when using.*
 
 **Color Thresholds**:
+
 | Coverage | Color | Hex |
-|----------|-------|-----|
+| ---------- | ------- | ----- |
 | ≥99.9% | Bright Green | #4c1 |
 | ≥95% | Green | #97CA00 |
 | ≥85% | Yellow | #dfb317 |
@@ -324,13 +347,15 @@ zig run scripts/generate_badges.zig -- \
 | <70% | Red | #e05d44 |
 
 **Coverage Formula**:
-```
+
+```text
 coverage = (TESTED + BENCHED) / TOTAL
 ```
 
 ### Trend History
 
 **Append Metrics**:
+
 ```bash
 zig run scripts/governance_trend_append.zig
 ```
@@ -338,6 +363,7 @@ zig run scripts/governance_trend_append.zig
 **History File**: `badges/history.jsonl`
 
 **Format**:
+
 ```jsonl
 {"timestamp":"2026-01-24T10:30:00Z","total":2190,"tested":1783,"benched":131,"coverage":0.874}
 ```
@@ -347,27 +373,31 @@ zig run scripts/governance_trend_append.zig
 ### Writing CANARY Markers
 
 1. **One CANARY per Aspect**:
+
    ```zig
    // ✅ Good: One aspect per marker
    // CANARY: REQ=REQ-XXX; FEATURE="ExampleFeature"; ASPECT=CoreLogic; STATUS=IMPL; OWNER=team; UPDATED=2026-01-24
-   
+
    // ❌ Bad: Multiple aspects in one marker
    // CANARY: REQ=REQ-XXX; FEATURE="ExampleFeature"; ASPECT=CoreLogic,Validation; STATUS=IMPL; OWNER=team; UPDATED=2026-01-24
    ```
 
 2. **Keep UPDATED Current**:
+
    ```zig
    // Update date when changing implementation
    // CANARY: REQ=REQ-XXX; FEATURE="ExampleFeature"; ASPECT=CoreLogic; STATUS=IMPL; OWNER=team; UPDATED=2026-01-24
    ```
 
 3. **Link Tests Explicitly**:
+
    ```zig
    // CANARY: REQ=REQ-XXX; FEATURE="ExampleFeature"; ASPECT=UnitTesting; STATUS=TESTED; TEST=TestExactName; OWNER=team; UPDATED=2026-01-24
    ```
 
 4. **Progress Status Appropriately**:
-   ```
+
+   ```text
    STUB → IMPL (implementation added)
    IMPL → TESTED (tests passing)
    TESTED → BENCHED (performance validated)
@@ -376,6 +406,7 @@ zig run scripts/governance_trend_append.zig
 ### Governance Workflow
 
 **Daily Development**:
+
 ```bash
 # 1. Implement feature with CANARY marker
 # 2. Run local tests
@@ -389,6 +420,7 @@ zig run scripts/governance_ci.zig
 ```
 
 **PR Submission**:
+
 ```bash
 # 1. Run full governance check
 make governance-check
@@ -408,6 +440,7 @@ git commit -m "feat: Add X (REQ-Y-001 TESTED)"
 **Issue**: Governance check fails with "Count mismatch"
 
 **Solution**:
+
 ```bash
 # Regenerate evidence ledger
 ./bin/canaryscan --root . --out status.json --csv status.csv
@@ -421,6 +454,7 @@ git commit -m "feat: Add X (REQ-Y-001 TESTED)"
 **Issue**: "UPDATED date stale" error
 
 **Solution**:
+
 ```zig
 // Update CANARY marker with current date
 // CANARY: REQ=REQ-XXX; FEATURE="ExampleFeature"; ASPECT=CoreLogic; STATUS=IMPL; OWNER=team; UPDATED=2026-01-24
@@ -431,6 +465,7 @@ git commit -m "feat: Add X (REQ-Y-001 TESTED)"
 **Issue**: Variance envelope guard fails
 
 **Solution**:
+
 ```bash
 # Check actual variance envelope count
 grep -r "VarianceEnvelope" src/ | grep CANARY | wc -l
@@ -444,6 +479,7 @@ grep -r "VarianceEnvelope" src/ | grep CANARY | wc -l
 **Issue**: Test name mismatch
 
 **Solution**:
+
 ```zig
 // Ensure TEST field matches actual test name
 // CANARY: REQ=REQ-XXX; FEATURE="ExampleFeature"; ASPECT=UnitTesting; STATUS=TESTED; TEST=TestExactFunctionName; OWNER=team; UPDATED=2026-01-24
@@ -481,11 +517,13 @@ make status-generate            # Run CANARY scanner
 ## Next Steps
 
 **For New Contributors**:
+
 - [Contributing Guide](/docs/contribute/) - Code standards and CANARY usage
 - [Testing Strategies](/docs/guides/testing-strategies/) - Test framework overview
 - [Development Workflow](/docs/development/repl-advanced/) - Daily development practices
 
 **For Maintainers**:
+
 - [Release Process](/docs/reference/changelog/) - Version management
 - [CI/CD Setup](/docs/ops/docker-deployment/) - Automated governance checks
 - [Documentation](/docs/guides/troubleshooting/) - Gap analysis maintenance

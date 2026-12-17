@@ -51,11 +51,11 @@
       // Add click handler
       button.addEventListener('click', async function () {
         let code = '';
-        
+
         // Find the actual code element (robust for table mode)
         const wrapper = button.closest('.code-block-wrapper');
         const table = wrapper.querySelector('.lntable');
-        
+
         if (table) {
           // In table mode, line numbers are in the first pre, code in the second (or last)
           const pres = table.querySelectorAll('pre code');
