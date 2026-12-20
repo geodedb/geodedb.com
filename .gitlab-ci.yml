@@ -40,8 +40,8 @@ stages:
   before_script:
     - apt-get update -qq
     - apt-get install -y -qq wget git ca-certificates curl make
-    # Install Node.js 20 (required for wrangler)
-    - curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
+    # Install Node.js 22 (wrangler 4.171 requires >= 22.12)
+    - curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
     - apt-get install -y -qq nodejs
     - echo "Cloning private submodules with CI token..."
     - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/".insteadOf "https://${CI_SERVER_HOST}/"
