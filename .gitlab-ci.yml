@@ -75,6 +75,7 @@ test:
       - public
     expire_in: 1 day
   rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH
 
 # Link validation for all branches
@@ -94,6 +95,7 @@ link-check:
     # Run link checker on built HTML
     - htmltest --conf .htmltest.yml
   rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH
 
 # =============================================================================
